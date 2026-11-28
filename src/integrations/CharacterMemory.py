@@ -421,7 +421,7 @@ class ManagedInstance:
         ext = self.extension
         llm, embedding = getattr(ext, "llm", None), getattr(ext, "embedding", None)
         if llm is None or embedding is None:
-            raise RuntimeError(_("Select and configure a Newelle LLM and embedding provider first."))
+            raise RuntimeError(_("Select and configure a Nyarch Assistant LLM and embedding provider first."))
         # Hash settings (including prefix/model changes), but never write their contents.
         settings = ext.settings.get_string("embedding-settings")
         fingerprint = _digest([embedding.key, settings])
@@ -640,7 +640,7 @@ class CharacterMemoryExtension(NewelleExtension):
                 _("Leave empty to install charactermemory[server] from PyPI."), ""))
         settings.append(ExtraSettings.ButtonSetting(
             "reset", _("Reset memory conversation"),
-            _("Start a new server chat for the current Newelle chat; keep learned memories."),
+            _("Start a new server chat for the current Nyarch Assistant chat; keep learned memories."),
             self.reset_conversation, label=_("Reset")))
         return settings
 
@@ -676,7 +676,7 @@ class CharacterMemoryExtension(NewelleExtension):
         if controller is None:
             controller = getattr(getattr(ui_controller, "window", None), "controller", None)
         if controller is None:
-            self.report(_("This Newelle version does not expose a chat controller."))
+            self.report(_("This Nyarch Assistant version does not expose a chat controller."))
             return
         self.bind_controller(controller)
         if self._watch is None:
@@ -1061,7 +1061,7 @@ class CharacterMemoryExtension(NewelleExtension):
         loader = getattr(self.controller, "integrationsloader", None)
         integration = loader.get_extension_by_id("mcp") if loader else None
         if integration is None or integration not in loader.get_enabled_extensions():
-            raise RuntimeError(_("Enable Newelle’s MCP integration first, then add the tools."))
+            raise RuntimeError(_("Enable Nyarch Assistant’s MCP integration first, then add the tools."))
         return integration
 
     def toggle_mcp(self, done=None):
@@ -1074,7 +1074,7 @@ class CharacterMemoryExtension(NewelleExtension):
             config = self.connection()
             url = config["url"] + "/mcp?" + urlencode({"character": config["character"]})
             if any((s == url if isinstance(s, str) else s.get("url") == url) for s in integration.mcp_servers):
-                raise RuntimeError(_("This MCP server is already registered separately. Manage it in Newelle’s MCP settings."))
+                raise RuntimeError(_("This MCP server is already registered separately. Manage it in Nyarch Assistant’s MCP settings."))
             prepared = integration.prepare_mcp_server(url=url,
                 title="CharacterMemory: " + config["character"], custom_headers={"X-API-Key": config["api_key"]})
             if prepared is None:
@@ -1153,7 +1153,7 @@ class SetupWindow(IndependentWindow):
         self.headings = [_("Where should memories live?"), _("Set up the local server"),
                          _("Choose who remembers you"), _("Everything is ready")]
         descriptions = (
-            _("Run the memory server on this computer with your Newelle models, or connect to one you already have."),
+            _("Run the memory server on this computer with your Nyarch Assistant models, or connect to one you already have."),
             _("Install it once. It starts on demand and keeps everything on this computer."),
             _("Pick an existing character, or bring a new one to life."),
             _("Review your setup and turn on long-term memory."),
@@ -1209,7 +1209,7 @@ class SetupWindow(IndependentWindow):
             model=Gtk.StringList.new([_("This computer"), _("Another server")]))
         self.mode.set_selected(1 if self.extension.option("instance_mode", "managed") == "custom" else 0)
         group.add(self.mode)
-        self.local_hint = Adw.ActionRow(title=_("Your Newelle models, used locally"),
+        self.local_hint = Adw.ActionRow(title=_("Your Nyarch Assistant models, used locally"),
             subtitle=_("The local server starts on demand and uses your selected chat and embedding providers."))
         self.local_hint.add_prefix(Gtk.Image.new_from_icon_name("computer-symbolic"))
         group.add(self.local_hint)

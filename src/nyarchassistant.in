@@ -37,7 +37,7 @@ locale.textdomain('nyarchassistant')
 gettext.install('nyarchassistant', localedir)
 
 def parse_args():
-    parser = argparse.ArgumentParser(prog='newelle', add_help=False)
+    parser = argparse.ArgumentParser(prog='nyarchassistant', add_help=False)
     parser.add_argument('--interface', '-I', metavar='INTERFACE',
                         help='Start an interface without the GUI (e.g. api, gui-api)')
     parser.add_argument('--list-interfaces', action='store_true',
@@ -75,7 +75,7 @@ def forward_voice_request(arguments):
             '/org/freedesktop/DBus',
             'org.freedesktop.DBus',
             'GetNameOwner',
-            GLib.Variant('(s)', ('io.github.qwersyk.Newelle',)),
+            GLib.Variant('(s)', ('moe.nyarchlinux.assistant',)),
             GLib.VariantType.new('(s)'),
             Gio.DBusCallFlags.NO_AUTO_START,
             1000,
@@ -98,7 +98,7 @@ def forward_voice_request(arguments):
         # to launch another instance or deliver the toggle to a replacement.
         connection.call_sync(
             owner,
-            '/io/github/qwersyk/Newelle',
+            '/moe/nyarchlinux/assistant',
             'org.freedesktop.Application',
             'ActivateAction',
             GLib.Variant('(sava{sv})', ('voice_mode', [], platform_data)),

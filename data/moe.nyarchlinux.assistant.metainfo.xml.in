@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<component type="desktop">
-	<id>moe.nyarchlinux.assistant.desktop</id>
+<component type="desktop-application">
+	<id>moe.nyarchlinux.assistant</id>
 	<metadata_license>CC0-1.0</metadata_license>
 	<project_license>GPL-3.0-or-later</project_license>
         <launchable type="desktop-id">moe.nyarchlinux.assistant.desktop</launchable>
@@ -39,14 +39,34 @@
 			<caption>Citations</caption>
 		</screenshot>
 	</screenshots>
-  <branding>
-    <color type="primary" scheme_preference="light">#99c1f1</color>
-    <color type="primary" scheme_preference="dark">#003d81</color>
-  </branding>
-	<url type="homepage">https://github.com/nyarchlinux/nyarchassistant</url>
-	<url type="bugtracker">https://github.com/nyarchlinux/nyarchassistant/issues</url>
-	<content_rating type="oars-1.0" />
+  	<branding>
+    		<color type="primary" scheme_preference="light">#99c1f1</color>
+    		<color type="primary" scheme_preference="dark">#003d81</color>
+  	</branding>
+	<url type="homepage">https://github.com/NyarchLinux/NyarchAssistant</url>
+  	<url type="vcs-browser">https://github.com/NyarchLinux/NyarchAssistant</url>
+	<url type="bugtracker">https://github.com/NyarchLinux/NyarchAssistant/issues</url>
+	<developer id="moe.nyarchlinux">
+		<name>Nyarch Linux</name>
+	</developer>
+	<content_rating type="oars-1.1" />
 	<releases>
+        <release version="1.6.2" date="2026-11-27">
+            <description>
+                <ul>
+                    <li>Add the option to steer or queue messages</li>
+                    <li>Minor improvements to TTS</li>
+                    <li>Add a dependency manager to manage additional dependencies</li>
+                    <li>Improve general performance</li>
+                    <li>Minor fixes</li>
+                </ul>
+            </description>
+        </release>
+        <release version="1.6.1" date="2026-11-02">
+            <description>
+                <p>Bug fixes and performance improvements.</p>
+            </description>
+        </release>
         <release version="1.6.0" date="2026-10-15">
             <description>
                 <ul>
@@ -433,6 +453,5 @@
 			</description>
 		</release>
 	</releases>
-	<developer_name>NyarchLinux</developer_name>
-	<update_contact>https://nyarchlinux.moe/#contact</update_contact>
+	<update_contact>qsk@gmx.at</update_contact>
 </component>

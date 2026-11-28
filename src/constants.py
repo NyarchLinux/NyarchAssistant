@@ -5,7 +5,7 @@ from .handlers.stt import GroqSRHandler, OpenAISRHandler, SphinxHandler, GoogleS
 from .handlers.embeddings import WordLlamaHandler, OpenAIEmbeddingHandler, GeminiEmbeddingHanlder, OllamaEmbeddingHandler, Model2VecHandler, LlamaCPPEmbeddingHandler
 from .handlers.memory import UserSummaryHandler, LlamaIndexMemoryHandler, AgenticMemoryHandler, LongTermMemoryHandler
 from .handlers.rag import LlamaIndexHanlder
-from .handlers.websearch import SearXNGHandler, DDGSeachHandler, TavilyHandler, TinyFishHandler, DeepseekSearchHandler
+from .handlers.websearch import SearXNGHandler, DDGSeachHandler, TavilyHandler, TinyFishHandler, DeepseekSearchHandler, OutcrawlSearchHandler
 from .handlers.image_generator import ImageGeneratorHandler, PollinationsHandler, StableDiffusionCPPHandler, OpenAIImageHandler, OpenRouterImageHandler
 from .handlers.interfaces.interface import Interface
 from .handlers.interfaces.api_handler import APIInterface
@@ -485,6 +485,13 @@ AVAILABLE_WEBSEARCH = {
         "website": "https://api-docs.deepseek.com/guides/search",
         "class": DeepseekSearchHandler,
     },
+    "outcrawl": {
+        "key": "outcrawl",
+        "title": _("Outcrawl"),
+        "description": _("Outcrawl web search API"),
+        "website": "https://outcrawl.ai/",
+        "class": OutcrawlSearchHandler,
+    },
 }
 
 AVAILABLE_INTERFACES = {
@@ -496,20 +503,20 @@ AVAILABLE_INTERFACES = {
     },
     "gui-api": {
         "key": "gui-api",
-        "title": _("Newelle GUI API"),
+        "title": _("Nyarch Assistant GUI API"),
         "description": _("Full REST API for building a WebUI, exposing chats, messages, tools, settings and more"),
         "class": GUIAPIInterface,
     },
     "telegram": {
         "key": "telegram",
         "title": _("Telegram Bot"),
-        "description": _("Use Newelle as a Telegram bot with message streaming, voice transcription, tools and more"),
+        "description": _("Use Nyarch Assistant as a Telegram bot with message streaming, voice transcription, tools and more"),
         "class": TelegramInterface,
     },
     "mcp": {
         "key": "mcp",
         "title": _("MCP Server"),
-        "description": _("Expose Newelle tools to third-party applications over the Model Context Protocol"),
+        "description": _("Expose Nyarch Assistant tools to third-party applications over the Model Context Protocol"),
         "class": MCPInterface,
     },
 }
@@ -912,7 +919,7 @@ SETTINGS_GROUPS = {
         },
         "TTS": {
             "title": _("TTS"),
-            "settings": ["tts-on", "tts", "tts-voice", "translator", "translator-settings", "translator-on"],
+            "settings": ["tts-on", "tts", "tts-voice", "tts-quoted-only", "translator", "translator-settings", "translator-on"],
             "description": _("Text to Speech settings"),
         },
         "STT": {
@@ -982,7 +989,7 @@ SETTINGS_GROUPS = {
         },
         "wakeword": {
             "title": _("Wakeword"),
-            "settings": ["wakeword-on", "wakeword-voice-mode", "wakeword-mode", "wakeword-engine", "wakeword-engine-settings", "wakeword",
+            "settings": ["wakeword-on", "wakeword-voice-mode", "wakeword-message-action", "wakeword-stop-tts", "wakeword-stop-words", "wakeword-mode", "wakeword-engine", "wakeword-engine-settings", "wakeword",
                          "wakeword-pre-buffer-duration", "wakeword-silence-duration", "wakeword-energy-threshold",
                          "secondary-stt-on", "secondary-stt-engine", "stt-secondary-settings"],
             "description": _("Wakeword detection settings"),
@@ -990,7 +997,7 @@ SETTINGS_GROUPS = {
         "voice_mode": {
             "title": _("Voice Mode"),
             "settings": ["voice-mode-position", "voice-mode-margin", "voice-mode-mode", "voice-mode-workspace",
-                         "voice-mode-feedback", "voice-mode-chat",
+                         "voice-mode-feedback", "voice-mode-chat", "voice-message-action",
                          "voice-pill-theme", "voice-pill-background", "voice-pill-foreground",
                          "voice-pill-accent", "voice-pill-opacity",
                          "voice-mode-x11-override-dont-show"],

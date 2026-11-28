@@ -1,6 +1,3 @@
-from select import select
-from tldextract.tldextract import update
-from pylatexenc.latex2text import LatexNodes2Text
 import time
 import re
 import sys
@@ -185,6 +182,7 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
         menu.append(_("Thread editing"), "app.thread_editing")
         menu.append(_("Scheduled tasks"), "app.scheduled_tasks")
         menu.append(_("Downloads"), "app.downloads")
+        menu.append(_("Dependencies"), "app.dependencies")
         menu.append(_("Settings"), "app.settings")
         menu.append(_("Keyboard shorcuts"), "app.shortcuts")
         
@@ -436,7 +434,6 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
 
         def after_transition():
             self.update_history()
-            self.show_chat()
             return False
 
         def start_transition():
@@ -667,13 +664,14 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
                 self.main_path = child.main_path 
 
     # Chat Tab Management
-    def add_chat_tab(self, chat_id: int) -> Adw.TabPage | None:
+    def add_chat_tab(self, chat_id: int, select_tab: bool = True) -> Adw.TabPage | None:
         """Add a new chat tab for the given chat_id.
         
         If a tab for this chat already exists, switch to it instead.
         
         Args:
             chat_id: The ID of the chat to open in a new tab
+            select_tab: Whether to select the tab immediately
             
         Returns:
             The created or existing tab page, or None if failed
@@ -681,7 +679,8 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
         # Check if tab for this chat already exists
         existing_tab = self.get_tab_for_chat(chat_id)
         if existing_tab is not None:
-            self.chat_tabs.set_selected_page(existing_tab)
+            if select_tab:
+                self.chat_tabs.set_selected_page(existing_tab)
             return existing_tab
         
         # Validate chat_id
@@ -689,7 +688,7 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
             return None
         
         # Create new ChatTab widget
-        chat_tab = ChatTab(self, chat_id)
+        chat_tab = ChatTab(self, chat_id, defer_history=self._workspace_ui_switching)
         chat_tab.connect("chat-name-changed", self._on_chat_name_changed)
         # The mini window always uses the compact input bar
         if self._mini_window_active():
@@ -705,7 +704,8 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
         chat_tab.set_tab_page(tab_page)
         
         # Select the new tab
-        self.chat_tabs.set_selected_page(tab_page)
+        if select_tab:
+            self.chat_tabs.set_selected_page(tab_page)
         
         return tab_page
     
@@ -725,6 +725,16 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
             if isinstance(child, ChatTab) and child.chat_id == chat_id:
                 return page
         return None
+
+    def submit_voice_message(self, chat_id: int, text: str, *, steer=None, only_if_generating=False) -> bool:
+        """Send voice text to an open chat, optionally only while it is replying."""
+        page = self.get_tab_for_chat(chat_id)
+        tab = page.get_child() if page is not None else None
+        if tab is None or (only_if_generating and not tab._response_in_progress):
+            return False
+        return bool(tab.submit_voice_message(
+            text, steer=steer, allow_commands=not only_if_generating,
+        ))
     
     def get_active_chat_tab(self) -> ChatTab | None:
         """Get the currently active ChatTab widget.
@@ -747,9 +757,11 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
         if tab is not None:
             # Update global chat_id to match selected tab
             self.chat_id = tab.chat_id
+            GLib.idle_add(tab._populate_visible_history)
 
             # Update UI FIRST before profile switch for instant visual feedback
-            self.update_history()
+            self._update_history_selection()
+            self.focus_input()
             self.refresh_context_indicator()
 
             # Schedule profile switch to happen after UI renders
@@ -784,7 +796,8 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
                 self.new_chat(None)
                 return True  # Prevent close, we'll handle it via new_chat
             child.remember_draft()
-            self.controller.save_chats()
+            child.chat_history.cancel_loading()
+            self.controller.schedule_save()
         
         return False  # Allow close
     
@@ -1581,7 +1594,7 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
     def mute_tts(self, button: Gtk.Button):
         """Mute the TTS"""
         self.focus_input()
-        if self.tts_enabled:
+        if self.tts is not None:
             self.tts.stop()
         if self.avatar_handler is not None:
             self.avatar_handler.stop()
@@ -1652,7 +1665,10 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
                 on_transcribing=self.on_wakeword_transcribing,
                 on_transcribing_done=self.on_wakeword_transcribing_done,
                 secondary_stt_handler=self.controller.handlers.secondary_stt,
-                wakeword_handler=self.controller.handlers.wakeword_handler
+                wakeword_handler=self.controller.handlers.wakeword_handler,
+                tts_interrupt_callback=self.on_wakeword_interrupt_tts if self.controller.newelle_settings.wakeword_stop_tts else None,
+                is_tts_playing=self._is_tts_playing,
+                stop_words=self.controller.newelle_settings.wakeword_stop_words,
             )
 
             # start() only creates the detector's worker and returns
@@ -1718,6 +1734,9 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
             self.start_wakeword_detection()
         return GLib.SOURCE_REMOVE
 
+    def _wakeword_steers(self):
+        return self.controller.settings.get_string("wakeword-message-action") == "steer"
+
     def on_wakeword_voice_mode(self):
         """Open the voice pill once and let it take over wakeword capture."""
         if not self.wakeword_listening or not self.controller.newelle_settings.wakeword_voice_mode:
@@ -1726,7 +1745,18 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
         # Opening voice mode normally toggles it; repeated detections must not
         # close a pill that has already opened or is releasing its microphone.
         if getattr(app, "voice_win", None) is None:
-            app.show_voice_mode()
+            app.show_voice_mode(main_window=self, initial_steer=self._wakeword_steers())
+        return GLib.SOURCE_REMOVE
+
+    def _is_tts_playing(self):
+        """Called from the wakeword detector thread."""
+        tts = self.tts
+        return tts is not None and tts.play_process is not None
+
+    def on_wakeword_interrupt_tts(self):
+        """Stop the TTS playback after the wakeword or a stop word was heard."""
+        if self.tts is not None:
+            self.tts.stop()
         return GLib.SOURCE_REMOVE
 
     def on_wakeword_audio(self, audio_path):
@@ -1742,8 +1772,7 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
         if target is not None:
             tab, chat_id = target
             if tab.chat_id == chat_id and chat_id in self.controller.chats:
-                tab.input_panel.set_text(message)
-                tab.on_entry_activate(tab.input_panel)
+                tab.submit_voice_message(message, steer=self._wakeword_steers())
         return False
 
     def on_wakeword_detected(self, command_text):
@@ -1757,9 +1786,7 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
             return
 
         if command_text and len(command_text.strip()) > 0:
-            # Set text and send
-            tab.input_panel.set_text(command_text)
-            tab.on_entry_activate(tab.input_panel)
+            tab.submit_voice_message(command_text, steer=self._wakeword_steers())
         else:
             # Just wakeword, no command
             self.notification_block.add_toast(
@@ -2761,7 +2788,30 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
         if row is not None:
             self.on_chat_row_activated(self.chats_list_box, row)
 
-    def update_history(self, focus_input=True):
+    def _update_history_selection(self):
+        """Touch only rows whose selected/open state changed on a tab switch."""
+        if not hasattr(self, "_history_rows"):
+            self.update_history()
+            return
+        open_chats = {self.chat_tabs.get_nth_page(i).get_child().chat_id
+                      for i in range(self.chat_tabs.get_n_pages())}
+        changed = open_chats.symmetric_difference(self._history_open_chats)
+        changed.update((self._history_selected_chat, self.chat_id))
+        selected_row = None
+        for chat_id in changed:
+            for row in self._history_rows.get(chat_id, ()):
+                selected = chat_id == self.chat_id
+                is_open = chat_id in open_chats
+                if (row.is_selected, row.is_open) != (selected, is_open):
+                    row.set_state(selected, is_open)
+                if selected:
+                    selected_row = row
+        self.chats_list_box.select_row(selected_row)
+        self._history_open_chats = open_chats
+        self._history_selected_chat = self.chat_id
+        self.save_workspace_tabs(defer=True)
+
+    def update_history(self, focus_input=True, force=False):
         """Reload chats panel with Adwaita-styled ChatRow/FolderRow widgets, supporting folders and branching"""
         if getattr(self, "_workspace_ui_switching", False):
             return
@@ -2776,6 +2826,30 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
         workspace_folders = self.controller.workspace_folders()
         query = self.conversation_search_entry.get_text().strip()
         search_results = self.controller.search_conversations(query) if query else None
+        # Message bodies do not affect an unfiltered sidebar. Keep its GTK
+        # widgets, scroll position, and hover state until row metadata changes.
+        signature = (
+            self.controller.active_workspace_id,
+            self.controller.newelle_settings.reverse_order,
+            len(self.controller.workspaces), query,
+            tuple((cid, chat.get("id"), chat["name"],
+                   chat.get("branched_from"), chat.get("call", False))
+                  for cid, chat in workspace_chats.items()),
+            tuple((fid, folder["name"], folder.get("color"),
+                   folder.get("icon"), folder.get("expanded", True),
+                   tuple(folder.get("chat_ids", ())))
+                  for fid, folder in workspace_folders.items()),
+            tuple(search_results.items()) if search_results is not None else None,
+        )
+        if not force and signature == getattr(self, "_history_signature", None):
+            self._update_history_selection()
+            return
+        self._history_rows = {}
+        self._history_open_chats = {
+            self.chat_tabs.get_nth_page(i).get_child().chat_id
+            for i in range(self.chat_tabs.get_n_pages())
+        }
+        self._history_selected_chat = self.chat_id
 
         list_box = Gtk.ListBox(css_classes=["navigation-sidebar"])
         list_box.set_selection_mode(Gtk.SelectionMode.SINGLE)
@@ -2835,7 +2909,7 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
             chat_entry = self.chats[chat_id]
             name = chat_entry["name"]
             is_selected = (chat_id == self.chat_id)
-            is_open = self.get_tab_for_chat(chat_id) is not None
+            is_open = chat_id in self._history_open_chats
 
             chat_row = ChatRow(
                 chat_name=name,
@@ -2853,6 +2927,7 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
             )
             self.add_workspace_chat_action(chat_row, chat_id)
             list_box.append(chat_row)
+            self._history_rows.setdefault(chat_id, []).append(chat_row)
             if is_selected:
                 list_box.select_row(chat_row)
 
@@ -2868,7 +2943,8 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
                 chat_ids.reverse()
             for cid in chat_ids:
                 add_chat_recursive(cid)
-            self.save_workspace_tabs()
+            self._history_signature = signature
+            self.save_workspace_tabs(defer=True)
             return
 
         # Render folders first
@@ -2894,7 +2970,8 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
         # Render top-level (unfoldered) chats
         for cid in top_level_ids:
             add_chat_recursive(cid)
-        self.save_workspace_tabs()
+        self._history_signature = signature
+        self.save_workspace_tabs(defer=True)
 
     def on_chat_row_activated(self, listbox, row):
         """Handle chat/folder row activation"""
@@ -3235,7 +3312,7 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
                 if tab_page:
                     tab_page.set_title(new_name)
 
-            self.update_history()
+            self.update_history(force=True)
              
         entry.connect("activate", on_entry_activate)
         
@@ -3257,7 +3334,7 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
         )
         self.chats[new_chat_id]["chat"] = source_chat["chat"][:]
         self.chats[new_chat_id]["branched_from"] = source_chat.get("id")
-        self.controller.save_chats()
+        self.controller.schedule_save()
         self.update_history()
 
     def chose_chat(self, id, *a):
@@ -3272,6 +3349,8 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
         if existing_tab is not None:
             # Switch to existing tab
             self.chat_tabs.set_selected_page(existing_tab)
+            self.focus_input()
+            return
         else:
             # Switch current tab to the new chat
             current_tab = self.get_active_chat_tab()
@@ -3281,12 +3360,14 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
             else:
                 # Current tab is generating, open in new tab
                 self.add_chat_tab(chat_id)
+                return
         
         # Update global chat_id
         self.chat_id = chat_id
 
         # Update UI FIRST before profile switch for instant visual feedback
-        self.update_history()
+        self._update_history_selection()
+        self.focus_input()
         self.refresh_context_indicator()
         tab = self.get_active_chat_tab()
         if tab is not None:
@@ -3632,7 +3713,7 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
          
         def on_convert_to_chat(call_panel):
             self.controller.chats[call_panel.chat_id]["call"] = False
-            self.controller.save_chats()
+            self.controller.schedule_save()
             self.update_history()
             self.show_sidebar()
         
@@ -3696,6 +3777,9 @@ class MainWindow(WorkspaceWindow, Adw.ApplicationWindow):
             )
             
             def on_complete():
+                # Restore action controls even if generation failed or kept
+                # the same title, so metadata comparison cannot skip them.
+                self._history_signature = None
                 if name is None:
                     button.set_icon_name("warning-outline-symbolic")
                     button.set_can_target(True)

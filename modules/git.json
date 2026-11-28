@@ -1,28 +1,28 @@
 {
             "name": "git",
             "make-args": [
-                "INSTALL_SYMLINKS=1",
-                "NO_PERL=YesPlease",
-                "NO_RUST=YesPlease",
-                "NO_TCLTK=YesPlease"
+                        "INSTALL_SYMLINKS=1",
+                        "NO_PERL=YesPlease",
+                        "NO_RUST=YesPlease",
+                        "NO_TCLTK=YesPlease"
             ],
             "make-install-args": [
-                "INSTALL_SYMLINKS=1",
-                "NO_PERL=YesPlease",
-                "NO_RUST=YesPlease",
-                "NO_TCLTK=YesPlease"
+                        "INSTALL_SYMLINKS=1",
+                        "NO_PERL=YesPlease",
+                        "NO_RUST=YesPlease",
+                        "NO_TCLTK=YesPlease"
             ],
             "sources": [
-                {
-                    "type": "archive",
-                    "url": "https://mirrors.edge.kernel.org/pub/software/scm/git/git-2.55.0.tar.xz",
-                    "sha256": "457fdb04dc8728e007d4688695e6912e6f680727920f2a40bf11eacc17505357",
-                    "x-checker-data": {
-                        "type": "anitya",
-                        "project-id": 5350,
-                        "stable-only": true,
-                        "url-template": "https://mirrors.edge.kernel.org/pub/software/scm/git/git-$version.tar.xz"
-                    }
-                }
+                        {
+                                    "type": "archive",
+                                    "url": "https://mirrors.edge.kernel.org/pub/software/scm/git/git-2.56.1.tar.xz",
+                                    "sha256": "f0b0bf89264b9bd2e1c640363e7529643989da76281600473c50745cd34a607f",
+                                    "x-checker-data": {
+                                                "type": "anitya",
+                                                "project-id": 5350,
+                                                "stable-only": true,
+                                                "url-template": "https://mirrors.edge.kernel.org/pub/software/scm/git/git-$version.tar.xz"
+                                    }
+                        }
             ]
-        }
+}

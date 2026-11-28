@@ -18,6 +18,7 @@ from .window import MainWindow
 from .ui.shortcuts import Shortcuts
 from .ui.thread_editing import ThreadEditing
 from .ui.scheduled_tasks import ScheduledTasksWindow
+from .ui.dependency_manager import DependencyManagerWindow
 from .ui.downloads import DownloadsWindow
 from .ui.mini_window import MiniWindow
 from .ui.voice_mode import VoiceModeWindow
@@ -306,6 +307,36 @@ class MyApp(Adw.Application):
           outline-offset: -2px;
           border-radius: 12px;
         }
+
+        .new-chat-logo {
+          -gtk-icon-shadow: 0 4px 16px alpha(black, 0.18);
+        }
+
+        .tip-card {
+          padding: 14px 16px;
+          border-radius: 12px;
+        }
+
+        .tip-card-icon {
+          color: @accent_color;
+        }
+
+        .tip-card label {
+          font-weight: normal;
+        }
+
+        .tip-card .heading {
+          font-weight: bold;
+        }
+
+        .placeholder-suggestion {
+          padding: 10px 16px;
+          border-radius: 12px;
+        }
+
+        .placeholder-suggestion label {
+          font-weight: normal;
+        }
         '''
         css_provider = Gtk.CssProvider()
         css_provider.load_from_data(css, -1)
@@ -334,6 +365,9 @@ class MyApp(Adw.Application):
         self.add_action(action)
         action = Gio.SimpleAction.new("downloads", None)
         action.connect('activate', self.downloads_action)
+        self.add_action(action)
+        action = Gio.SimpleAction.new("dependencies", None)
+        action.connect('activate', self.dependencies_action)
         self.add_action(action)
         action = Gio.SimpleAction.new("extension", None)
         action.connect('activate', self.extension_action)
@@ -423,18 +457,55 @@ class MyApp(Adw.Application):
         shortcuts.present()
 
     def on_about_action(self, *a):
-        Adw.AboutWindow(transient_for=self.props.active_window,
-                        application_name='Nyarch Assistant',
-                        application_icon='moe.nyarchlinux.assistant',
-                        developer_name='qwersyk',
-                        version=self.version,
-                        issue_url='https://github.com/NyarchLinux/NyarchAssistant/issues',
-                        website='https://github.com/NyarchLinux/NyarchAssistant',
-                        developers=['Yehor Hliebov  https://github.com/qwersyk',"Francesco Caracciolo https://github.com/FrancescoCaracciolo", "Pim Snel https://github.com/mipmip"],
-                        documenters=["Francesco Caracciolo https://github.com/FrancescoCaracciolo"],
-                        designers=["Nokse22 https://github.com/Nokse22", "Jared Tweed https://github.com/JaredTweed"],
-                        translator_credits="\n".join(["Amine Saoud (Arabic) https://github.com/amiensa","Heimen Stoffels (Dutch) https://github.com/Vistaus","Albano Battistella (Italian) https://github.com/albanobattistella","Oliver Tzeng (Traditional Chinese, all languages) https://github.com/olivertzeng","Aritra Saha (Bengali, Hindi) https://github.com/olumolu","NorwayFun (Georgian) https://github.com/NorwayFun"]),
-                        copyright='© 2026 qwersyk & Nyarch Linux').present()
+        about = Adw.AboutWindow(
+            transient_for=self.props.active_window,
+            application_name='Nyarch Assistant',
+            application_icon='moe.nyarchlinux.assistant',
+            developer_name='qwersyk',
+            version=self.version,
+            issue_url='https://github.com/NyarchLinux/NyarchAssistant/issues',
+            website='https://github.com/NyarchLinux/NyarchAssistant',
+            developers=[
+                'Yehor Hliebov https://github.com/qwersyk',
+                'Francesco Caracciolo https://github.com/FrancescoCaracciolo',
+            ],
+            documenters=[
+                'Francesco Caracciolo https://github.com/FrancescoCaracciolo',
+                'Oliver Tzeng https://github.com/olivertzeng',
+            ],
+            designers=[
+                'Nokse22 https://github.com/Nokse22',
+                'Jared Tweed https://github.com/JaredTweed',
+            ],
+            translator_credits="\n".join([
+                'Amine Saoud (Arabic) https://github.com/amiensa',
+                'Aritra Saha (Bengali, Hindi) https://github.com/olumolu',
+                'Heimen Stoffels (Dutch) https://github.com/Vistaus',
+                'NorwayFun (Georgian) https://github.com/NorwayFun',
+                'Albano Battistella (Italian) https://github.com/albanobattistella',
+                'Piotr Orzechowski (Polish) https://github.com/0rzech',
+                'Oliver Tzeng (Traditional Chinese) https://github.com/olivertzeng',
+            ]),
+            copyright='© 2026 qwersyk & Nyarch Linux',
+        )
+        about.add_credit_section(_('Contributors'), [
+            'Aritra Saha https://github.com/olumolu',
+            'Asaf Niv https://github.com/svc64',
+            'Fabien Danieau https://github.com/FabienDanieau',
+            'Florian RICHER https://github.com/mrdev023',
+            'Jah-yee https://github.com/Jah-yee',
+            'Jérémy Lal https://github.com/kapouer',
+            'Parallel Contributions https://github.com/qwersyk/Newelle/commit/49898d9c95af2f7d75ff104b9aefb43f3c0482f4',
+            'Pim Snel https://github.com/mipmip',
+            'Recycled0080 https://github.com/qwersyk/Newelle/commit/bac94b6',
+            'Rohan Sharma https://github.com/rs545837',
+            'Salim B https://github.com/salim-b',
+            'SusieeTheLinuxUser https://github.com/SusieeTheLinuxUser',
+            'That1LinuxGuy https://github.com/That1LinuxGuy',
+            'Yurizal Susanto https://github.com/yursan9',
+            'zzoraemon043 https://github.com/zzoraemon043',
+        ])
+        about.present()
 
     def thread_editing_action(self, *a):
         threadediting = ThreadEditing(self)
@@ -454,6 +525,18 @@ class MyApp(Adw.Application):
 
     def _downloads_window_closed(self, *_args):
         self.downloads_window = None
+        return False
+
+    def dependencies_action(self, *a):
+        window = getattr(self, "dependencies_window", None)
+        if window is None:
+            window = DependencyManagerWindow(self, self.win.controller, parent=self.win)
+            window.connect("close-request", self._dependencies_window_closed)
+            self.dependencies_window = window
+        window.present()
+
+    def _dependencies_window_closed(self, *_args):
+        self.dependencies_window = None
         return False
 
     def settings_action(self, *a): 
@@ -665,7 +748,7 @@ class MyApp(Adw.Application):
         self._voice_start_pending = False
         self.show_voice_mode()
 
-    def show_voice_mode(self, *_args):
+    def show_voice_mode(self, *_args, main_window=None, initial_steer=None):
         """Open or cancel the one-shot desktop Voice Mode surface."""
         existing = getattr(self, "voice_win", None)
         if existing is not None:
@@ -674,8 +757,9 @@ class MyApp(Adw.Application):
                 return
         self.voice_win = VoiceModeWindow(
             application=self,
-            main_window=self.win,
+            main_window=self.win if main_window is None else main_window,
             on_closed=self._voice_mode_closed,
+            initial_steer=initial_steer,
         )
         self.voice_win.present()
         GLib.idle_add(self.voice_win.start)

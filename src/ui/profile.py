@@ -183,13 +183,13 @@ class ProfileDialog(Adw.PreferencesDialog):
         self.parent.show_transfer_profile_settings(target=self.original_name)
 
     def export_profile(self, button):
-        filter = Gtk.FileFilter(name=_("Newelle Profiles"), patterns=["*.np", "*.json"]) 
+        filter = Gtk.FileFilter(name=_("Nyarch Assistant Profiles"), patterns=["*.np", "*.json"]) 
         dialog = Gtk.FileDialog(accept_label=_("Export"), title=_("Export Profile"), default_filter=filter)
         dialog.set_initial_name(self.original_name + ".np")
         dialog.save(self.parent, None, self.export_profile_file)
 
     def import_profile(self, button):
-        filter = Gtk.FileFilter(name=_("Newelle Profiles"), patterns=["*.np", "*.json"])
+        filter = Gtk.FileFilter(name=_("Nyarch Assistant Profiles"), patterns=["*.np", "*.json"])
         dialog = Gtk.FileDialog(accept_label=_("Import"), title=_("Import Profile"), default_filter=filter)
         dialog.open(self.parent, None, self.import_profile_file)
 

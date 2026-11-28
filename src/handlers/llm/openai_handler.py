@@ -7,7 +7,7 @@ from typing import Any, Callable, Optional
 
 _ = gettext.gettext
 
-from .llm import LLMHandler
+from .llm import LLMHandler, cached_client
 from ...utility.system import open_website
 from ...utility import LLMResponse, convert_history_openai, get_streaming_extra_setting, extract_tools_from_prompts, balance_native_tool_call_responses, parse_assistant_native_tool_calls, parse_tool_console_message
 from ...handlers import ExtraSettings, ErrorSeverity
@@ -53,6 +53,14 @@ class OpenAIHandler(LLMHandler):
         if secondary and self.key != "openai" and endpoint is not None:
             self.set_setting("endpoint", endpoint) 
         return out 
+
+    @staticmethod
+    def _get_openai_client(api, endpoint):
+        from openai import OpenAI
+        return cached_client(
+            ("openai", api, endpoint),
+            lambda: OpenAI(api_key=api, base_url=endpoint),
+        )
 
     def get_models(self, manual=False, multithread = False):
         if not multithread:
@@ -171,7 +179,7 @@ class OpenAIHandler(LLMHandler):
             list containing the extra settings
         """
         api_settings = [ 
-            ExtraSettings.EntrySetting("api", _("API Key"), _("API Key for " + provider_name), "", password=True),
+            ExtraSettings.EntrySetting("api", _("API Key"), _("API Key for {provider}").format(provider=provider_name), "", password=True),
         ]
         endpoint_settings = [
             ExtraSettings.EntrySetting("endpoint", _("API Endpoint"), _("API base url, change this to use interference APIs"), "https://api.openai.com/v1/"),
@@ -256,7 +264,7 @@ class OpenAIHandler(LLMHandler):
             settings += privacy_notice
         if has_tool_calling_option:
             settings += [
-                ExtraSettings.ToggleSetting("native_tool_calling", _("Native Tool Calling"), _("Enable native tool calling (Will use API's tool calling formatting instead of Newelle's. Disable only if you have issues with tool calling or the model you are using does not support it natively)"), supports_tool_calling)
+                ExtraSettings.ToggleSetting("native_tool_calling", _("Native Tool Calling"), _("Enable native tool calling (Will use API's tool calling formatting instead of Nyarch Assistant's. Disable only if you have issues with tool calling or the model you are using does not support it natively)"), supports_tool_calling)
             ]
         if has_audio_input_option:
             settings.append(ExtraSettings.ToggleSetting(
@@ -999,8 +1007,6 @@ class OpenAIHandler(LLMHandler):
         return "".join(parts)
 
     def generate_text(self, prompt: str, history: list[dict[str, str]] = [], system_prompt: list[str] = []) -> str:
-        from openai import OpenAI
-
         responses_api = self.uses_responses_api()
         native_tool_calling = self.get_setting("native_tool_calling", False, True)
         if native_tool_calling:
@@ -1023,10 +1029,7 @@ class OpenAIHandler(LLMHandler):
         if api == "":
             api = "nokey"
         
-        client = OpenAI(
-            api_key=api,
-            base_url=self.get_setting("endpoint")
-        )
+        client = self._get_openai_client(api, self.get_setting("endpoint"))
         top_p, temperature, presence_penalty, frequency_penalty = self.get_advanced_params()
         thinking_params = self.get_thinking_params()
         extra_body = self.get_extra_body()
@@ -1102,7 +1105,6 @@ class OpenAIHandler(LLMHandler):
     
     def generate_text_stream(self, prompt: str, history: list[dict[str, str]] = [], system_prompt: list[str] = [], on_update: Callable[[str], Any] = lambda _: None, extra_args: list = []) -> str:
         self.running = True
-        from openai import OpenAI
 
         responses_api = self.uses_responses_api()
         native_tool_calling = self.get_setting("native_tool_calling", False, True)
@@ -1125,10 +1127,7 @@ class OpenAIHandler(LLMHandler):
         api = self.get_setting("api")
         if api == "":
             api = "nokey"
-        client = OpenAI(
-            api_key=api,
-            base_url=self.get_setting("endpoint")
-        )
+        client = self._get_openai_client(api, self.get_setting("endpoint"))
         top_p, temperature, presence_penalty, frequency_penalty = self.get_advanced_params()
         thinking_params = self.get_thinking_params()
         extra_body = self.get_extra_body()
