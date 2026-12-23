@@ -919,7 +919,7 @@ def main(version):
     app.create_action('reload_folder', app.reload_folder, ['<primary>e'])
     app.create_action('new_chat', app.new_chat, ['<primary>t'])
     app.create_action('focus_message', app.focus_message, ['<primary>l'])
-    app.create_action('focus_history', app.focus_history, ['<primary>h'])
+    app.create_action('focus_history', app.focus_history, ['<primary><shift>h'])
     app.create_action('start_recording', app.start_recording, ['<primary>g'])
     app.create_action('stop_chat', app.stop_chat, ['<primary>q'])
     app.create_action('stop_tts', app.stop_tts, ['<primary>k'])

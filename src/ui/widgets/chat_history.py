@@ -93,8 +93,6 @@ class ChatHistory(Gtk.Box):
 
         # Add history
         self.chat_scroll = Gtk.ScrolledWindow(vexpand=True)
-        self.chat_scroll.set_focusable(True)
-        self.chat_scroll.set_can_focus(True)
         self._user_scroll_controller = Gtk.EventControllerScroll.new(
             Gtk.EventControllerScrollFlags.VERTICAL
         )
@@ -177,11 +175,12 @@ class ChatHistory(Gtk.Box):
         self.emit("focus-input")
 
     def focus_history(self):
-        """Select the most recent message bubble in the chat history."""
+        """Focus the most recent visible message in the chat history."""
         row = self.chat_list_block.get_last_child()
+        while row is not None and not row.get_visible():
+            row = row.get_prev_sibling()
         if row is not None:
             row.set_focusable(True)
-            self.chat_list_block.select_row(row)
             row.grab_focus()
 
     def set_generating(self, generating: bool):
@@ -2383,6 +2382,7 @@ class ChatHistory(Gtk.Box):
             self.hide_placeholder()
         else:
             self.show_placeholder()
+
     def _clear_messages(self):
         """Clear all message widgets from the chat list."""
         self.cancel_loading()
